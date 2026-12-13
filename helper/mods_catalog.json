@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "note": "No mod binaries are distributed with MHGU-PS5-Helper. Selected mods are downloaded directly from their official upstream pages at runtime.",
+  "mods": [
+    {
+      "id": "01-mhgu-hd-main",
+      "name": "MHGU HD Project — Main",
+      "type": "romfs",
+      "size_label": "~974 MB",
+      "default": true,
+      "filename": "Main.7z",
+      "url": "https://github.com/Monkbreh/MHGU-HD-Project/releases/download/v.2.4.5/Main.7z",
+      "description": "Upscaled HD UI, environments, and weapon/armor textures (Monkbreh v2.4.5)."
+    },
+    {
+      "id": "02-mhgu-hd-monsters",
+      "name": "MHGU HD Project — Monsters",
+      "type": "romfs",
+      "size_label": "~446 MB",
+      "default": true,
+      "filename": "Monsters.7z",
+      "url": "https://github.com/Monkbreh/MHGU-HD-Project/releases/download/v.2.4.5/Monsters.7z",
+      "description": "Upscaled HD monster textures (Monkbreh v2.4.5)."
+    },
+    {
+      "id": "03-mhgu-hd-ps-buttons",
+      "name": "PlayStation Button Prompts (EN)",
+      "type": "romfs",
+      "size_label": "~59 MB",
+      "default": true,
+      "filename": "PS.Layout_eng.7z",
+      "url": "https://github.com/Monkbreh/MHGU-HD-Project/releases/download/v.2.4.5/PS.Layout_eng.7z",
+      "description": "Replaces Switch button glyphs with DualSense Cross/Circle/Square/Triangle icons."
+    },
+    {
+      "id": "04-confirm-on-x",
+      "name": "Confirm on Cross (×) [Optional]",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": false,
+      "filename": "confirm-on-x-v1.1.0.zip",
+      "url": "https://github.com/lick-mee/mhgu-confirm-on-x/releases/download/v1.1.0/confirm-on-x-v1.1.0.zip",
+      "description": "Optional: swaps all in-game menu confirm/cancel to Cross/Circle (toggleable in Forge menu; prompts.c dynamically swaps A/B button glyphs to match in menus & town NPC pop-ups)."
+    },
+    {
+      "id": "05-katlib",
+      "name": "KatLib (Required for Forge QoL mods)",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "katlib-110.zip",
+      "url": "https://gamebanana.com/dl/1920887",
+      "description": "Shared dependency library for Forge ARM32 .nro plugins."
+    },
+    {
+      "id": "06-armor-fusion",
+      "name": "Native Armor Fusion",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "native-armor-fusion.zip",
+      "url": "https://github.com/Rikiar73574/mhgu-armor-fusion/releases/download/v0.1.1/native-armor-fusion.zip",
+      "description": "Layered armor transmog directly in-game."
+    },
+    {
+      "id": "07-better-box",
+      "name": "Better Box",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "betterbox_84615.zip",
+      "url": "https://gamebanana.com/dl/1866614",
+      "description": "Improved item/equipment box usability."
+    },
+    {
+      "id": "08-better-inputs",
+      "name": "Better Inputs",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "mhgu-better-inputs-11.zip",
+      "url": "https://gamebanana.com/dl/1892007",
+      "description": "Input buffering and responsiveness tweaks."
+    },
+    {
+      "id": "09-damage-numbers",
+      "name": "Damage Numbers",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "damage-numbers-r51.zip",
+      "url": "https://gamebanana.com/dl/1915252",
+      "description": "World/Rise-style floating damage numbers."
+    },
+    {
+      "id": "10-faster-field-hunter",
+      "name": "Faster Field Hunter",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "fasterfieldhunter-151.zip",
+      "url": "https://gamebanana.com/dl/1880721",
+      "description": "Faster gathering, carving, and climbing."
+    },
+    {
+      "id": "11-key-quest-markers",
+      "name": "Key Quest Markers",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "key-quest-markers-r36.zip",
+      "url": "https://gamebanana.com/dl/1905236",
+      "description": "Marks Key & Urgent quests inside the quest counter."
+    },
+    {
+      "id": "12-map-assist",
+      "name": "Map Assist",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "mapassist_77a49.zip",
+      "url": "https://gamebanana.com/dl/1891088",
+      "description": "Enhanced minimap / monster & gathering info."
+    },
+    {
+      "id": "13-world-sharpness",
+      "name": "World Sharpness Gauge",
+      "type": "nro",
+      "size_label": "<1 MB",
+      "default": true,
+      "filename": "world-sharpness-gauge-r71.zip",
+      "url": "https://gamebanana.com/dl/1915250",
+      "description": "Monster Hunter: World-style weapon sharpness indicator."
+    }
+  ]
+}
