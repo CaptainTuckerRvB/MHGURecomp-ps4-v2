@@ -2,7 +2,7 @@
   "titleid": "PPSA99888",
   "name": "MHGURecomp PS5",
   "kind": "game",
-  "category": "ports",
+  "category": "console-ports",
   "description": "Native PlayStation 5 port of the MHGURecomp static-recompilation runtime (RADV Vulkan, 120 Hz auto-detect, native PS5 keyboard). Requires your own legal game dump built via the companion PC Helper.",
   "license": "GPL-3.0",
   "author": "Fiqiri-Arifi",
