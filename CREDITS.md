@@ -84,3 +84,7 @@ This port stands on the shoulders of a huge amount of open-source PlayStation 5 
 - **`astral-sh/python-build-standalone` (CPython 3.13.18)** — Standalone relocatable Python + `tkinter` runtime bundled in the Linux helper.
 - **`darkxex/ProsperoStore` & `darkxex/ps5-homebrew-catalog`** — PS5 homebrew catalog schema (`apps/PPSA99888.json`) and folder packaging spec.
 - **Community Mod Authors** — All optional mods in `helper/mods_catalog.json` are fetched directly from their upstream sources at install time; zero third-party mod binaries are redistributed here.
+
+## Home Screen Media (v0.1.1)
+- **Icon (`ps5/sce_sys/icon0.png`):** `morerokk/MHGURecomp` `docs/images/logo.webp` (MIT), centered on a dark radial background.
+- **BGM (`ps5/sce_sys/snd0.at9`):** Joth — *"Fantasy Orchestral Theme"* (CC0 1.0 Public Domain, OpenGameArt).

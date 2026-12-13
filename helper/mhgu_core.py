@@ -27,7 +27,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-HELPER_VERSION = "0.1.0"
+HELPER_VERSION = "0.1.1"
 TITLE_ID = "PPSA99888"
 EXPECTED_BUILD_ID = "FB08F1D20FD1204FE7070672777F869B"
 EXPECTED_MAIN_SHA256 = "b3935415499549adaf4c0e89822831daa175cfd456a7990791c79be3997645ef"
@@ -1102,6 +1102,131 @@ def _ftp_mkdirs(ftp: ftplib.FTP, remote_dir: str) -> None:
             ftp.mkd(cur)
         except Exception:
             pass
+
+
+def ftp_export_save(host: str, port: int, dest_dir: Path, log: LogFn) -> Tuple[int, int]:
+    """Download /data/mhgu/save/save_0/* (and friends-id.bin if present) over FTP."""
+    host = host.strip()
+    if not host:
+        raise ValueError("Enter your PS5 IP address first.")
+    dest_save0 = dest_dir / "save_0"
+    dest_save0.mkdir(parents=True, exist_ok=True)
+    count = 0
+    total_bytes = 0
+    with ftplib.FTP() as ftp:
+        ftp.connect(host, int(port), timeout=15)
+        ftp.login()
+        try:
+            entries = ftp.nlst("/data/mhgu/save/save_0")
+        except Exception as exc:
+            raise RuntimeError(f"Could not list /data/mhgu/save/save_0 on PS5: {exc}") from exc
+        for entry in entries:
+            name = entry.replace("\\", "/").rstrip("/").split("/")[-1]
+            if not name or name in (".", ".."):
+                continue
+            remote = f"/data/mhgu/save/save_0/{name}"
+            local = dest_save0 / name
+            try:
+                with local.open("wb") as fh:
+                    ftp.retrbinary(f"RETR {remote}", fh.write)
+                sz = local.stat().st_size
+                count += 1
+                total_bytes += sz
+                log(f"[save-export] {name} ({sz:,} bytes)")
+            except Exception as exc:
+                log(f"[save-export] skipped {name}: {exc}")
+        # Optional friends-id.bin
+        try:
+            fid_local = dest_dir / "friends-id.bin"
+            with fid_local.open("wb") as fh:
+                ftp.retrbinary("RETR /data/mhgu/save/friends-id.bin", fh.write)
+            sz = fid_local.stat().st_size
+            count += 1
+            total_bytes += sz
+            log(f"[save-export] friends-id.bin ({sz:,} bytes)")
+        except Exception:
+            fid_local = dest_dir / "friends-id.bin"
+            if fid_local.exists() and fid_local.stat().st_size == 0:
+                fid_local.unlink()
+        # Optional /data/mhgu/save/backups/<ts>/*
+        try:
+            b_entries = ftp.nlst("/data/mhgu/save/backups")
+        except Exception:
+            b_entries = []
+        for be in b_entries:
+            sub = be.replace("\\", "/").rstrip("/").split("/")[-1]
+            if not sub or sub in (".", ".."):
+                continue
+            remote_sub = f"/data/mhgu/save/backups/{sub}"
+            try:
+                sub_files = ftp.nlst(remote_sub)
+            except Exception:
+                continue
+            local_sub = dest_dir / "backups" / sub
+            local_sub.mkdir(parents=True, exist_ok=True)
+            for sf in sub_files:
+                sfn = sf.replace("\\", "/").rstrip("/").split("/")[-1]
+                if not sfn or sfn in (".", ".."):
+                    continue
+                local_f = local_sub / sfn
+                try:
+                    with local_f.open("wb") as fh:
+                        ftp.retrbinary(f"RETR {remote_sub}/{sfn}", fh.write)
+                    sz = local_f.stat().st_size
+                    count += 1
+                    total_bytes += sz
+                except Exception:
+                    if local_f.exists() and local_f.stat().st_size == 0:
+                        local_f.unlink()
+            log(f"[save-export] backup {sub} exported")
+    log(f"[save-export] DONE: {count} file(s), {total_bytes:,} bytes -> {dest_dir}")
+    return count, total_bytes
+
+
+def ftp_import_save(host: str, port: int, src_dir: Path, log: LogFn) -> Tuple[int, int]:
+    """Upload save_0/ (or a folder containing 'system') to /data/mhgu/save/save_0/ over FTP."""
+    host = host.strip()
+    if not host:
+        raise ValueError("Enter your PS5 IP address first.")
+    src_save0 = src_dir / "save_0" if (src_dir / "save_0" / "system").is_file() else src_dir
+    if not (src_save0 / "system").is_file():
+        raise FileNotFoundError(f"No 'system' save file found in {src_dir} or {src_dir / 'save_0'}.")
+    count = 0
+    total_bytes = 0
+    with ftplib.FTP() as ftp:
+        ftp.connect(host, int(port), timeout=15)
+        ftp.login()
+        _ftp_mkdirs(ftp, "/data/mhgu/save/save_0")
+        # Back up existing PS5 system save before overwriting
+        try:
+            buf = bytearray()
+            ftp.retrbinary("RETR /data/mhgu/save/save_0/system", buf.extend)
+            if buf:
+                import io
+                ftp.storbinary("STOR /data/mhgu/save/save_0/system.bak", io.BytesIO(bytes(buf)))
+                log(f"[save-import] Backed up existing PS5 system -> system.bak ({len(buf):,} bytes)")
+        except Exception:
+            pass
+        for item in sorted(src_save0.iterdir()):
+            if not item.is_file():
+                continue
+            remote = f"/data/mhgu/save/save_0/{item.name}"
+            with item.open("rb") as fh:
+                ftp.storbinary(f"STOR {remote}", fh)
+            sz = item.stat().st_size
+            count += 1
+            total_bytes += sz
+            log(f"[save-import] Uploaded {item.name} ({sz:,} bytes)")
+        fid = src_dir / "friends-id.bin"
+        if src_save0 != src_dir and fid.is_file():
+            with fid.open("rb") as fh:
+                ftp.storbinary("STOR /data/mhgu/save/friends-id.bin", fh)
+            sz = fid.stat().st_size
+            count += 1
+            total_bytes += sz
+            log(f"[save-import] Uploaded friends-id.bin ({sz:,} bytes)")
+    log(f"[save-import] DONE: {count} file(s), {total_bytes:,} bytes -> /data/mhgu/save/save_0/")
+    return count, total_bytes
 
 
 def deploy_ftp(

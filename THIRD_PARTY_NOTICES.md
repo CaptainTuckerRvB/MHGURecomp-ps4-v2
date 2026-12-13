@@ -23,3 +23,7 @@ or console firmware are included in any package or repository.
 
 Full source code and build patches for all modified components are published
 alongside this release and listed in `SOURCES.txt`.
+
+## Home Screen Icon & Background Music
+- **MHGURecomp logo** (`ps5/sce_sys/icon0.png`): adapted from `morerokk/MHGURecomp` (`docs/images/logo.webp`), MIT License.
+- **"Fantasy Orchestral Theme"** by **Joth** (`ps5/sce_sys/snd0.at9`): CC0 1.0 Universal (Public Domain), https://opengameart.org/content/fantasy-orchestral-theme

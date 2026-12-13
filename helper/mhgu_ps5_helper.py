@@ -301,11 +301,13 @@ class MhguHelperApp:
         self.btn_dl_mods = ttk.Button(mod_btns, text="Download & Stage Selected Mods", style="Bold.TButton", command=self._on_download_mods)
         self.btn_dl_mods.pack(side="left")
 
-        gsave = ttk.LabelFrame(self.tab_mods, text=" Optional: Import Switch / PC MHGU Save ", padding=8)
+        gsave = ttk.LabelFrame(self.tab_mods, text=" Save Transfer (PS5 <-> PC / Switch) ", padding=8)
         gsave.pack(fill="x")
         sr = ttk.Frame(gsave)
         sr.pack(fill="x")
-        ttk.Button(sr, text="Select 'system' Save File...", command=self._on_import_save).pack(side="left", padx=(0, 8))
+        ttk.Button(sr, text="Export Save from PS5...", command=self._on_export_save_ftp).pack(side="left", padx=(0, 6))
+        ttk.Button(sr, text="Import Save to PS5...", command=self._on_import_save_ftp).pack(side="left", padx=(0, 6))
+        ttk.Button(sr, text="Stage 'system' Locally...", command=self._on_import_save).pack(side="left", padx=(0, 8))
         tk.Label(sr, textvariable=self.var_save_status, bg="#F0F0F0", fg="#333333", font=("Segoe UI", 8), anchor="w").pack(side="left", fill="x", expand=True)
 
     def _build_diag_tab(self) -> None:
@@ -519,6 +521,52 @@ class MhguHelperApp:
         shutil.copy2(p, dest)
         self.var_save_status.set(f"Staged to {dest} ({Path(p).stat().st_size:,} bytes)")
         self._log(f"[save] Staged save file -> {dest}")
+
+    def _on_export_save_ftp(self) -> None:
+        ip = self.var_ps5_ip.get().strip()
+        if not ip:
+            messagebox.showinfo("PS5 IP Required", "Enter your PS5 IP address on the Setup tab first.")
+            return
+        try:
+            port = int(self.var_ps5_port.get().strip() or "2121")
+        except ValueError:
+            messagebox.showerror("Invalid Port", "Enter a valid FTP port number (default 2121).")
+            return
+        dest = filedialog.askdirectory(title="Select Folder to Save Exported PS5 Save (e.g. %APPDATA%\\MHGURecomp\\save)")
+        if not dest:
+            return
+        self.var_save_status.set("Exporting save from PS5...")
+        def run() -> None:
+            try:
+                cnt, sz = core.ftp_export_save(ip, port, Path(dest), self._log)
+                self.root.after(0, lambda: self.var_save_status.set(f"Exported {cnt} file(s) ({sz:,} B) to {dest}"))
+            except Exception as exc:
+                self._log(f"[save-export] ERROR: {exc}")
+                self.root.after(0, lambda: self.var_save_status.set(f"Export failed: {exc}"))
+        self._run_bg(run)
+
+    def _on_import_save_ftp(self) -> None:
+        ip = self.var_ps5_ip.get().strip()
+        if not ip:
+            messagebox.showinfo("PS5 IP Required", "Enter your PS5 IP address on the Setup tab first.")
+            return
+        try:
+            port = int(self.var_ps5_port.get().strip() or "2121")
+        except ValueError:
+            messagebox.showerror("Invalid Port", "Enter a valid FTP port number (default 2121).")
+            return
+        src = filedialog.askdirectory(title="Select Save Folder (containing 'system' or 'save_0\\system')")
+        if not src:
+            return
+        self.var_save_status.set("Importing save to PS5...")
+        def run() -> None:
+            try:
+                cnt, sz = core.ftp_import_save(ip, port, Path(src), self._log)
+                self.root.after(0, lambda: self.var_save_status.set(f"Imported {cnt} file(s) ({sz:,} B) to PS5"))
+            except Exception as exc:
+                self._log(f"[save-import] ERROR: {exc}")
+                self.root.after(0, lambda: self.var_save_status.set(f"Import failed: {exc}"))
+        self._run_bg(run)
 
     def _run_bg(self, fn) -> None:
         if self.worker_busy:
