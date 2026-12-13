@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MHGURecomp PS5 — Monster Hunter Generations Ultimate for PlayStation 5 (PPSA99888)</title>
+  <meta name="description" content="Native PlayStation 5 homebrew port of Monster Hunter Generations Ultimate (MHGURecomp / PPSA99888). Up to 4K 120 Hz on RADV Vulkan, DualSense controls, native PS5 keyboard, online multiplayer, mods, and Windows/Linux PC Helpers.">
+  <meta name="keywords" content="MHGU PS5, Monster Hunter Generations Ultimate PS5, MHGURecomp PS5, PPSA99888, PS5 homebrew, ProsperoStore, static recompilation, RADV Vulkan">
+  <link rel="canonical" href="https://fiqiri-arifi.github.io/MHGURecomp-PS5/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MHGURecomp PS5 — Monster Hunter Generations Ultimate for PlayStation 5">
+  <meta property="og:description" content="Native PS5 port of Monster Hunter Generations Ultimate (PPSA99888): 4K/120 Hz RADV Vulkan, DualSense, native PS5 keyboard, online multiplayer, mods, and Windows/Linux PC Helpers.">
+  <meta property="og:url" content="https://fiqiri-arifi.github.io/MHGURecomp-PS5/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/Fiqiri-Arifi/MHGURecomp-PS5/v0.1.1/ps5/sce_sys/icon0.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="MHGURecomp PS5 — Monster Hunter Generations Ultimate for PS5">
+  <meta name="twitter:description" content="Native PS5 port (PPSA99888): up to 4K/120 Hz, DualSense, native PS5 keyboard, online play, mods, and Windows/Linux PC Helpers.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/Fiqiri-Arifi/MHGURecomp-PS5/v0.1.1/ps5/sce_sys/icon0.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "MHGURecomp PS5",
+    "alternateName": "Monster Hunter Generations Ultimate PS5 Port (PPSA99888)",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "PlayStation 5 (Homebrew)",
+    "softwareVersion": "0.1.1",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://fiqiri-arifi.github.io/MHGURecomp-PS5/",
+    "codeRepository": "https://github.com/Fiqiri-Arifi/MHGURecomp-PS5",
+    "downloadUrl": "https://github.com/Fiqiri-Arifi/MHGURecomp-PS5/releases/latest",
+    "image": "https://raw.githubusercontent.com/Fiqiri-Arifi/MHGURecomp-PS5/v0.1.1/ps5/sce_sys/icon0.png",
+    "author": {
+      "@type": "Person",
+      "name": "Fiqiri-Arifi",
+      "url": "https://github.com/Fiqiri-Arifi"
+    },
+    "description": "Native PlayStation 5 homebrew port of Monster Hunter Generations Ultimate (MHGURecomp / PPSA99888) running on Mesa RADV Vulkan with up to 4K 120 Hz output, native PS5 keyboard, online play, mod support, and Windows/Linux PC Helpers."
+  }
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0c0f16; color: #e6ebf5; line-height: 1.6; }
+    main { max-width: 860px; margin: 0 auto; padding: 48px 24px 72px; }
+    .hero { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-bottom: 28px; }
+    .hero img { width: 120px; height: 120px; border-radius: 18px; border: 1px solid #2b3446; }
+    h1 { margin: 0 0 8px; font-size: 2rem; color: #f4c86a; }
+    h2 { margin-top: 32px; color: #f4c86a; font-size: 1.25rem; border-bottom: 1px solid #202838; padding-bottom: 6px; }
+    .cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0 28px; }
+    .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; }
+    .btn-primary { background: #d69a2d; color: #0c0f16; }
+    .btn-secondary { background: #1a2233; color: #e6ebf5; border: 1px solid #2e3b54; }
+    ul, ol { padding-left: 22px; }
+    li { margin-bottom: 8px; }
+    code { background: #161d2b; padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+    .note { background: #141a26; border-left: 3px solid #d69a2d; padding: 12px 16px; border-radius: 4px; margin: 20px 0; }
+    footer { margin-top: 48px; font-size: 0.85rem; color: #94a3b8; }
+    a { color: #7cc4ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="hero">
+      <img src="https://raw.githubusercontent.com/Fiqiri-Arifi/MHGURecomp-PS5/v0.1.1/ps5/sce_sys/icon0.png" alt="MHGURecomp PS5 Icon">
+      <div>
+        <h1>MHGURecomp PS5</h1>
+        <div>Native PlayStation 5 Port of <strong>Monster Hunter Generations Ultimate</strong> (<code>PPSA99888</code>)</div>
+      </div>
+    </div>
+
+    <p><strong>MHGURecomp PS5</strong> is an open-source, split zero-game-code PlayStation 5 homebrew port of <a href="https://github.com/morerokk/MHGURecomp">MHGURecomp</a> running natively on Mesa RADV Vulkan (<code>PS5_Vulkan</code> + <code>PS5_PayloadSDK</code>).</p>
+
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/Fiqiri-Arifi/MHGURecomp-PS5/releases/latest">Download Latest Release (v0.1.1)</a>
+      <a class="btn btn-secondary" href="https://github.com/Fiqiri-Arifi/MHGURecomp-PS5">View Source on GitHub</a>
+      <a class="btn btn-secondary" href="https://github.com/darkxex/ps5-homebrew-catalog/blob/main/apps/PPSA99888.json">ProsperoStore Catalog</a>
+    </div>
+
+    <div class="note">
+      <strong>No game files, firmware, or keys are included.</strong> Supply your own legal Nintendo Switch v1.4.0 dump of Monster Hunter Generations Ultimate using the companion Windows or Linux PC Helper.
+    </div>
+
+    <h2>Key Features</h2>
+    <ul>
+      <li><strong>Up to 4K &amp; 120 Hz Auto-Detect:</strong> Locks 119.9 FPS on 120 Hz displays and falls back automatically to 60 Hz on 60 Hz TVs.</li>
+      <li><strong>Full-Screen First-Time Setup Page:</strong> Shows a live checklist of <code>/data/mhgu/</code> files and setup instructions if launched before running the PC Helper.</li>
+      <li><strong>Native PS5 System Keyboard:</strong> Uses <code>libSceImeDialog.sprx</code> with DualSense gyro typing for multiplayer chat and naming prompts.</li>
+      <li><strong>Online Multiplayer &amp; Mods:</strong> Local Play LDN relay hubs, RomFS HD texture packs, Forge <code>.nro</code> plugins, optional World/Wilds weapon controls, and lossless <code>confirm_on_x</code> glyph swap.</li>
+      <li><strong>All-in-One Windows &amp; Linux PC Helpers:</strong> Bundles portable LLVM 23.1.7 to compile <code>mhgugame.so</code> natively with zero WSL2 required, deploys over FTP or USB, and includes 1-click Save + Mod-Config Export/Import.</li>
+    </ul>
+
+    <h2>Quick Setup</h2>
+    <ol>
+      <li>Install <strong>MHGURecomp PS5</strong> (<code>PPSA99888</code>) from ProsperoStore or download the PC Helper from <a href="https://github.com/Fiqiri-Arifi/MHGURecomp-PS5/releases/latest">GitHub Releases</a>.</li>
+      <li>Open <code>MHGU-PS5-Helper</code> on Windows or Linux and select your Switch v1.4.0 dump (<code>exefs</code> + <code>romfs</code> or <code>.nsp</code>/<code>.xci</code> + <code>prod.keys</code>).</li>
+      <li>Transfer to your PS5 over FTP or USB into <code>/data/mhgu/</code>, then launch <code>PPSA99888</code>.</li>
+    </ol>
+
+    <footer>
+      MIT Licensed &middot; <a href="https://github.com/Fiqiri-Arifi/MHGURecomp-PS5/blob/main/CREDITS.md">Credits</a> &middot; <a href="https://github.com/Fiqiri-Arifi/MHGURecomp-PS5/blob/main/AGENTS.md">Developer / Agent Guide</a> &middot; Not affiliated with Sony or Capcom.
+    </footer>
+  </main>
+</body>
+</html>
