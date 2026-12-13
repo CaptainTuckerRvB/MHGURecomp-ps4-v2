@@ -366,10 +366,10 @@ index 9ed0001..73a800e 100644
          if (host_input_last_device() == 0) {
              int a_pos = overlay_face_position(0), b_pos = overlay_face_position(1);
 diff --git a/runtime/main.c b/runtime/main.c
-index 2957824..b600983 100644
+index 2957824..f42110b 100644
 --- a/runtime/main.c
 +++ b/runtime/main.c
-@@ -1,301 +1,410 @@
+@@ -1,301 +1,412 @@
 -// MHGU Recomp entry: claim the guest window, load the modules, set up the kernel, run nn::init::Start on the
 -// main thread.
 -#include <stdbool.h>
@@ -1068,6 +1068,8 @@ index 2957824..b600983 100644
 +            const char *force_setup = getenv("MHGU_PS5_TEST_SETUP");
 +            if (!(has_gl && has_exefs && has_romfs) || (force_setup && force_setup[0] == '1')) {
 +                if (!ps5_run_setup_screen(g_game_dir, has_gl, has_exefs, has_romfs)) {
++                    void backend_stop_loading_screen(void);
++                    backend_stop_loading_screen();
 +                    rt_exit(0);
 +                }
 +            } else {
@@ -1100,10 +1102,10 @@ index 7c89d1a..411d880 100644
      return p >= 0 ? p : config_live_menu_confirm();
  }
 diff --git a/runtime/nvn/vulkan/device.c b/runtime/nvn/vulkan/device.c
-index ff59377..5b1d88d 100644
+index ff59377..d34bf9a 100644
 --- a/runtime/nvn/vulkan/device.c
 +++ b/runtime/nvn/vulkan/device.c
-@@ -1,1404 +1,1421 @@
+@@ -1,1404 +1,1432 @@
 -// Vulkan instance, device, swapchain and presentation (on the game window from runtime/ui.c).
 -//   MHGU_VK_VALIDATION=1   Khronos validation layer (MSYS2 package vulkan-validation-layers)
 -//   MHGU_GPU=<index>       which Vulkan device (default: the first discrete GPU)
@@ -3901,15 +3903,19 @@ index ff59377..5b1d88d 100644
 +// with the overlay's loading indicator (runtime/overlay.cpp overlay_loading), about 30 times a second, between the
 +// game's submissions (under the Vulkan lock; backend_execute submits all it records). Its frames are not counted as
 +// the game's (g_frames: MHGU_SHOT_AT, the control file's frame counts). MHGU_NO_LOADING_SCREEN=1: none.
++static SDL_AtomicInt g_loading_stop;
++static SDL_AtomicInt g_loading_running;
++
 +static void *loading_thread(void *arg) {
 +    (void)arg;
-+    while (!SDL_GetAtomicInt(&vk_up)) SDL_Delay(20);  // (Android: the game's thread starts the renderer)
++    SDL_SetAtomicInt(&g_loading_running, 1);
++    while (!SDL_GetAtomicInt(&vk_up) && !SDL_GetAtomicInt(&g_loading_stop)) SDL_Delay(20);  // (Android: the game's thread starts the renderer)
 +    uint64_t t0 = plat_now_ns();
 +    int n = 0;
 +    for (;;) {
 +        vk_lock();
-+        bool game = g_frames != 0;
-+        if (!game && frame_begin(false)) {
++        bool stop = (g_frames != 0) || SDL_GetAtomicInt(&g_loading_stop);
++        if (!stop && frame_begin(false)) {
 +            OverlayTarget ot = {g_vk.inst, g_vk.phys, g_vk.dev, g_vk.qfam, g_vk.queue, g_vk.pcache, sc_pass,
 +                                g_vk.sc_extent.width, g_vk.sc_extent.height};
 +            overlay_loading(vk_cmd(), &ot);
@@ -3917,15 +3923,22 @@ index ff59377..5b1d88d 100644
 +            n++;
 +        }
 +        vk_unlock();
-+        if (game) break;
++        if (stop) break;
 +        SDL_Delay(33);
 +    }
 +    LOG("[vk] loading screen: %d frames, %.1f s until the game's first\n", n, (plat_now_ns() - t0) / 1e9);
++    SDL_SetAtomicInt(&g_loading_running, 0);
 +    return NULL;
++}
++
++void backend_stop_loading_screen(void) {
++    SDL_SetAtomicInt(&g_loading_stop, 1);
++    for (int i = 0; i < 100 && SDL_GetAtomicInt(&g_loading_running); i++) SDL_Delay(10);
 +}
 +
 +void backend_loading_screen(void) {
 +    if ((!g_config.loading_indicator || getenv("MHGU_NO_LOADING_SCREEN")) && !overlay_ps5_setup_active()) return;  // ([Performance] LoadingIndicator)
++    SDL_SetAtomicInt(&g_loading_stop, 0);
 +    pthread_t t;
 +    if (pthread_create(&t, NULL, loading_thread, NULL) == 0) pthread_detach(t);
 +}
