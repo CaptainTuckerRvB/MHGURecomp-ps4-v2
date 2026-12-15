@@ -1,0 +1,196 @@
+--- a/src/vulkan/wsi/wsi_common_videoout.c
++++ b/src/vulkan/wsi/wsi_common_videoout.c
+@@ -79,7 +79,16 @@
+  * declare 0x40 with 0x40000. VideoOut itself grants mode 15 or refuses it. */
+ #define VIDEOOUT_ATTRIBUTE3_HIGH_FRAME_RATE 0x40u
+ 
+-#if !defined(__PROSPERO__)
++#ifndef PS5_VIDEO_OUT_PIXEL_FORMAT_R10G10B10A2_BT2100_PQ
++#define PS5_VIDEO_OUT_PIXEL_FORMAT_R10G10B10A2_BT2100_PQ UINT64_C(0x8100070422000000)
++#endif
++#ifndef PS5_VIDEO_OUT_PIXEL_FORMAT_B10G10R10A2_BT2100_PQ
++#define PS5_VIDEO_OUT_PIXEL_FORMAT_B10G10R10A2_BT2100_PQ UINT64_C(0x8100070400000000)
++#endif
++
++#if defined(__PROSPERO__)
++extern int sceVideoOutGetDeviceCapabilityInfo_(int32_t handle, uint64_t *info, uint64_t size);
++#else
+ /* The host model: flips show at once and a vblank comes every millisecond,
+  * enough for the host builds to run the swapchain's logic. */
+ #define PS5_VIDEO_OUT_USER_SYSTEM 0xff
+@@ -158,6 +167,15 @@
+ {
+    return -1;
+ }
++
++static int
++sceVideoOutGetDeviceCapabilityInfo_(int32_t handle, uint64_t *info, uint64_t size)
++{
++   (void)handle;
++   if (info && size == sizeof(*info))
++      *info = 0;
++   return 0;
++}
+ #endif
+ 
+ /* The sizes VideoOut takes buffers of, the largest first, and a buffer's
+@@ -253,12 +271,14 @@
+    bool opened;
+    int handle;
+    bool high_frame_rate;
++   bool hdr_supported;
+    bool modes_settled;
+    bool high_mode_offered;
+-   /* A set of buffers for each size a swapchain has used, in the order they
++   /* A set of buffers for each (size, pixel_format) a swapchain has used, in the order they
+     * were registered; set i's buffers are indices i * VIDEOOUT_BUFFERS on. */
+    struct wsi_videoout_set {
+       const struct wsi_videoout_size *size;
++      uint64_t pixel_format;
+       uint8_t *buffers;
+    } sets[VIDEOOUT_SIZES];
+    uint32_t set_count;
+@@ -374,6 +394,16 @@
+       fprintf(stderr, "wsi/videoout: sceVideoOutOpen failed: 0x%08x\n", (unsigned)out->handle);
+       return false;
+    }
++   uint64_t cap = 0;
++   const int cap_ret = sceVideoOutGetDeviceCapabilityInfo_(out->handle, &cap, sizeof(cap));
++   out->hdr_supported = (cap_ret == 0 && (cap & UINT64_C(1)) != 0);
++   const char *force_hdr = getenv("PS5_VIDEOOUT_FORCE_HDR");
++   if (force_hdr && force_hdr[0] == '1')
++      out->hdr_supported = true;
++   else if (force_hdr && force_hdr[0] == '0')
++      out->hdr_supported = false;
++   fprintf(stderr, "wsi/videoout: device capability: ret=0x%08x cap=0x%" PRIx64 " (hdr=%s)\n",
++           (unsigned)cap_ret, cap, out->hdr_supported ? "yes" : "no");
+    if (videoout_title_declares_high_frame_rate()) {
+       /* Positive: the output takes the mode. 0: it does not at the
+        * console's present output, which is no error. A 1440p display answered
+@@ -444,20 +474,33 @@
+    mtx_unlock(&videoout_output.lock);
+ }
+ 
++static bool
++videoout_hdr_supported(void)
++{
++   videoout_settle_modes();
++   return videoout_output.hdr_supported;
++}
++
+ /* The set of buffers of a size, cleared and registered the first time a
+  * swapchain of that size is made, and kept. Under lock. */
+ static VkResult
+-videoout_register_locked(const struct wsi_videoout_size *size, const struct wsi_videoout_set **set_out)
++videoout_register_locked(const struct wsi_videoout_size *size, uint64_t pixel_format,
++                         const struct wsi_videoout_set **set_out)
+ {
+    struct wsi_videoout_output *out = &videoout_output;
+    for (uint32_t i = 0; i < out->set_count; i++) {
+-      if (out->sets[i].size == size) {
++      if (out->sets[i].size == size && out->sets[i].pixel_format == pixel_format) {
+          *set_out = &out->sets[i];
+          return VK_SUCCESS;
+       }
+    }
+    if (!videoout_open_locked())
+       return VK_ERROR_INITIALIZATION_FAILED;
++   if (out->set_count >= ARRAY_SIZE(out->sets)) {
++      fprintf(stderr, "wsi/videoout: cannot register %ux%u set (all %zu sets used)\n",
++              size->extent.width, size->extent.height, ARRAY_SIZE(out->sets));
++      return VK_ERROR_OUT_OF_DEVICE_MEMORY;
++   }
+ 
+    const uint32_t index = out->set_count;
+    const size_t bytes = VIDEOOUT_BUFFERS * size->buffer_bytes;
+@@ -492,7 +535,7 @@
+    for (uint32_t i = 0; i < VIDEOOUT_BUFFERS; i++)
+       registered[i] = (struct ps5_video_out_buffer){.data = buffers + i * size->buffer_bytes};
+    uint8_t attribute[PS5_VIDEO_OUT_ATTRIBUTE_BYTES] = {0};
+-   sceVideoOutSetBufferAttribute2(attribute, PS5_VIDEO_OUT_PIXEL_FORMAT_B8G8R8A8_SDR,
++   sceVideoOutSetBufferAttribute2(attribute, pixel_format,
+                                   PS5_VIDEO_OUT_TILING_64KB_R_X, size->extent.width, size->extent.height, 0, 0, 0);
+    if (result == 0)
+       result = sceVideoOutRegisterBuffers2(out->handle, (int32_t)index, (int32_t)(index * VIDEOOUT_BUFFERS),
+@@ -503,9 +546,11 @@
+       /* The memory stays: VideoOut may hold a buffer it was given. */
+       return VK_ERROR_INITIALIZATION_FAILED;
+    }
+-   fprintf(stderr, "wsi/videoout: %ux%u framebuffers registered as set %u, buffers %u-%u\n", size->extent.width,
+-           size->extent.height, index, index * VIDEOOUT_BUFFERS, index * VIDEOOUT_BUFFERS + VIDEOOUT_BUFFERS - 1);
+-   out->sets[index] = (struct wsi_videoout_set){.size = size, .buffers = buffers};
++   const char *fmt_name = pixel_format == PS5_VIDEO_OUT_PIXEL_FORMAT_B8G8R8A8_SDR ? "SDR" : "HDR10-PQ";
++   fprintf(stderr, "wsi/videoout: %ux%u %s framebuffers registered as set %u, buffers %u-%u\n", size->extent.width,
++           size->extent.height, fmt_name, index, index * VIDEOOUT_BUFFERS,
++           index * VIDEOOUT_BUFFERS + VIDEOOUT_BUFFERS - 1);
++   out->sets[index] = (struct wsi_videoout_set){.size = size, .pixel_format = pixel_format, .buffers = buffers};
+    out->set_count = index + 1;
+    *set_out = &out->sets[index];
+    return VK_SUCCESS;
+@@ -852,6 +897,13 @@
+          f->colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+       }
+    }
++   if (videoout_hdr_supported()) {
++      vk_outarray_append_typed(VkSurfaceFormatKHR, &out, f)
++      {
++         f->format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
++         f->colorSpace = VK_COLOR_SPACE_HDR10_ST2084_EXT;
++      }
++   }
+    return vk_outarray_status(&out);
+ }
+ 
+@@ -866,6 +918,14 @@
+          assert(f->sType == VK_STRUCTURE_TYPE_SURFACE_FORMAT_2_KHR);
+          f->surfaceFormat.format = videoout_formats[i];
+          f->surfaceFormat.colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
++      }
++   }
++   if (videoout_hdr_supported()) {
++      vk_outarray_append_typed(VkSurfaceFormat2KHR, &out, f)
++      {
++         assert(f->sType == VK_STRUCTURE_TYPE_SURFACE_FORMAT_2_KHR);
++         f->surfaceFormat.format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
++         f->surfaceFormat.colorSpace = VK_COLOR_SPACE_HDR10_ST2084_EXT;
+       }
+    }
+    return vk_outarray_status(&out);
+@@ -1126,6 +1186,22 @@
+    return VK_SUCCESS;
+ }
+ 
++static uint64_t
++videoout_pixel_format_for_swapchain(VkFormat format, VkColorSpaceKHR color_space)
++{
++   if (color_space == VK_COLOR_SPACE_HDR10_ST2084_EXT) {
++      if (format == VK_FORMAT_A2B10G10R10_UNORM_PACK32)
++         return PS5_VIDEO_OUT_PIXEL_FORMAT_R10G10B10A2_BT2100_PQ;
++      if (format == VK_FORMAT_A2R10G10B10_UNORM_PACK32)
++         return PS5_VIDEO_OUT_PIXEL_FORMAT_B10G10R10A2_BT2100_PQ;
++      return 0;
++   }
++   if (color_space == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR &&
++       (format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB))
++      return PS5_VIDEO_OUT_PIXEL_FORMAT_B8G8R8A8_SDR;
++   return 0;
++}
++
+ static VkResult
+ videoout_surface_create_swapchain(VkIcdSurfaceBase *icd_surface, VkDevice device, struct wsi_device *wsi_device,
+                                   const VkSwapchainCreateInfoKHR *pCreateInfo,
+@@ -1147,9 +1223,13 @@
+    if (mode->high_frame_rate && !out->high_mode_offered)
+       return VK_ERROR_INITIALIZATION_FAILED;
+ 
++   const uint64_t pixel_format = videoout_pixel_format_for_swapchain(pCreateInfo->imageFormat, pCreateInfo->imageColorSpace);
++   if (pixel_format == 0)
++      return VK_ERROR_INITIALIZATION_FAILED;
++
+    const struct wsi_videoout_set *set = NULL;
+    mtx_lock(&out->lock);
+-   VkResult result = videoout_register_locked(mode->size, &set);
++   VkResult result = videoout_register_locked(mode->size, pixel_format, &set);
+    if (result == VK_SUCCESS && out->current && out->current != (struct wsi_videoout_swapchain *)
+                                                  wsi_swapchain_from_handle(pCreateInfo->oldSwapchain))
+       result = VK_ERROR_NATIVE_WINDOW_IN_USE_KHR;

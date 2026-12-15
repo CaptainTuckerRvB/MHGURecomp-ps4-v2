@@ -4,13 +4,13 @@
   },
   "applicationCategoryType": 0,
   "applicationDrmType": "free",
-  "attribute": 0,
+  "attribute": 536870912,
   "attribute2": 0,
   "attribute3": 524352,
   "conceptId": "99888",
   "contentBadgeType": 1,
   "contentId": "UP9000-PPSA99888_00-MHGURECOMPPS5DEV",
-  "contentVersion": "01.000.011",
+  "contentVersion": "01.000.012",
   "downloadDataSize": 256,
   "gameIntent": {
     "permittedIntents": [
