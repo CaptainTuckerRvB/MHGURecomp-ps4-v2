@@ -1,6 +1,6 @@
 #pragma once
 /* Minimal freestanding string.h for cross-compiling MHGURecomp game code
- * to x86_64-unknown-none-elf (PS5) without WSL2 or a system libc.
+ * to x86_64-pc-freebsd12-elf (PS4) without depending on host libc.
  */
 #include <stddef.h>
 

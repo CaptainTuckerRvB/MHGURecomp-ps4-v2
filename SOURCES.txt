@@ -1,9 +1,12 @@
-# Exact Component Revisions for PPSA99888 v0.1.0
+# Component Revisions for the CUSA99888 PS4 port
 
 MHGURecomp:     https://github.com/morerokk/MHGURecomp @ 7f9fcd6b0014a529e50f81f17e6efb326a89cc2c
+SDL3:           https://github.com/libsdl-org/SDL @ release-3.4.18; upstream archive path third_party/sdl3/SDL3-3.4.18.tar.gz; SHA-256 9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3
+# Legacy PS5 provenance only; these are not linked by the PS4 build.
 PS5_Vulkan:     https://github.com/mihawk-99/PS5_Vulkan @ 7f492b4c6f67a4e8c8c67a4272cfeef22abea9cc
 PS5_Mesa:       https://github.com/mihawk-99/PS5_Mesa @ 75238ae4db3249803df3deeba47340f6de27962e
 PS5_PayloadSDK: https://github.com/mihawk-99/PS5_PayloadSDK @ 88d6e41ec7ee7e76d871ff14cd78b5cc4c8e5989
+ps4-kit:        https://github.com/iHaiDeeZ/ps4-kit (install locally; no commit is pinned yet)
 
 # PC Helper Bundled Toolchains
 LLVM (Win x64):   mstorsjo/llvm-mingw 23.1.7 (minimal clang + ld.lld extract)

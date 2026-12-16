@@ -1,6 +1,6 @@
 #pragma once
 /* Minimal freestanding math.h for cross-compiling MHGURecomp game code
- * to x86_64-unknown-none-elf (PS5, -march=znver2) without WSL2 or libm.
+ * to x86_64-pc-freebsd12-elf (PS4, -march=btver2) without host libm.
  */
 #include <stdint.h>
 

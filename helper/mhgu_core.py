@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""MHGU-PS5-Helper core engine (stdlib-only, offline-safe, bloat-less FTP).
+"""MHGU-PS4-Helper core engine.
 
 Builds the external ELF64 ET_DYN game module (mhgugame.so) from a user's own
-MHGU v1.4.0 exefs/romfs dump, generates tuned PS5 mhgurecomp.ini presets,
-downloads optional upstream mods, and deploys over plain FTP (no extra PS5
-payloads required) or exports to a verified USB staging folder.
+MHGU v1.4.0 exefs/romfs dump using the PS4 toolchain.
 """
 from __future__ import annotations
 
@@ -28,10 +26,10 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 HELPER_VERSION = "0.1.1"
-TITLE_ID = "PPSA99888"
+TITLE_ID = "CUSA99888"
 EXPECTED_BUILD_ID = "FB08F1D20FD1204FE7070672777F869B"
 EXPECTED_MAIN_SHA256 = "b3935415499549adaf4c0e89822831daa175cfd456a7990791c79be3997645ef"
-GAMELIB_ID = "ps5-dev"
+GAMELIB_ID = "ps4-dev"
 MAX_MODULE_BYTES = 256 * 1024 * 1024
 
 BASE_DIR = (
@@ -39,7 +37,8 @@ BASE_DIR = (
     if getattr(sys, "frozen", False)
     else Path(__file__).resolve().parent
 )
-RECOMP_DIR = BASE_DIR / "recomp"
+RECOMP_DIR = BASE_DIR.parent / "MHGURecomp"
+FREESTANDING_INCLUDE_DIR = BASE_DIR / "recomp" / "include"
 APP_DIR = BASE_DIR / "app" / TITLE_ID
 CATALOG_PATH = BASE_DIR / "mods_catalog.json"
 
@@ -67,11 +66,13 @@ class DumpInfo:
 @dataclasses.dataclass
 class ToolchainInfo:
     ok: bool
-    mode: str  # "bundled", "system", "wsl", "missing"
+    mode: str  # "ps4", "wsl", "missing"
     clang: str = ""
     lld: str = ""
     strip: str = ""
     python: str = ""
+    openorbis: str = ""
+    sysroot: str = ""
     detail: str = ""
     instructions: str = ""
 
@@ -298,84 +299,86 @@ def inspect_dump(path_str: str) -> DumpInfo:
 
 
 def detect_toolchain() -> ToolchainInfo:
-    # 1. Bundled portable LLVM
-    llvm_dir = BASE_DIR / "tools" / "llvm" / "bin"
-    ext = ".exe" if os.name == "nt" else ""
-    if (llvm_dir / f"clang{ext}").is_file() and (llvm_dir / f"ld.lld{ext}").is_file():
-        return ToolchainInfo(
-            ok=True,
-            mode="bundled",
-            clang=str(llvm_dir / f"clang{ext}"),
-            lld=str(llvm_dir / f"ld.lld{ext}"),
-            strip=str(llvm_dir / f"llvm-strip{ext}"),
-            python=sys.executable,
-            detail=f"Bundled LLVM ({llvm_dir})",
-        )
+    kit_dir = Path(os.environ.get("PS4_KIT_DIR", Path.home() / "ps4-kit")).expanduser()
+    openorbis = Path(os.environ.get("OPENORBIS", "/opt/pacbrew/ps4/openorbis")).expanduser()
+    sysroot = Path(os.environ.get("PS4_SYSROOT", Path.home() / "ps4kit-build/sysroot")).expanduser()
 
-    # 2. System LLVM (native Windows or Linux)
-    sys_clang = shutil.which("clang")
-    sys_lld = shutil.which("ld.lld")
-    sys_strip = shutil.which("llvm-strip") or ""
-    if sys_clang and sys_lld:
-        return ToolchainInfo(
-            ok=True,
-            mode="system",
-            clang=sys_clang,
-            lld=sys_lld,
-            strip=sys_strip,
-            python=sys.executable,
-            detail=f"System LLVM ({sys_clang})",
+    if os.name != "nt":
+        clang = os.environ.get("PS4_CC") or shutil.which("clang-21")
+        lld = os.environ.get("PS4_LLD") or (str(openorbis / "bin/ld.lld") if (openorbis / "bin/ld.lld").is_file() else shutil.which("ld.lld"))
+        strip = os.environ.get("PS4_STRIP") or (str(openorbis / "bin/llvm-strip") if (openorbis / "bin/llvm-strip").is_file() else shutil.which("llvm-strip") or "")
+        required_paths = (
+            kit_dir / "ps4-kit.cmake",
+            kit_dir / "toolchain/ps4-kit-toolchain.cmake",
+            openorbis / "include",
+            sysroot / "libc-overlay",
         )
-
-    # 3. WSL2 fallback (common on Windows dev machines)
-    if os.name == "nt" and shutil.which("wsl"):
-        try:
-            probe_script = (
-                'SDK="$HOME/ps5/PS5_Vulkan/.deps/native/ps5-payload-sdk"\n'
-                'PY="python3"\n'
-                'if [ -x "$HOME/ps5/mhgu-ps5/.venv/bin/python" ] && "$HOME/ps5/mhgu-ps5/.venv/bin/python" -c "import lz4.block" 2>/dev/null; then\n'
-                '  PY="$HOME/ps5/mhgu-ps5/.venv/bin/python"\n'
-                'fi\n'
-                'if [ -x "$SDK/bin/prospero-clang" ] && [ -x "$SDK/bin/ld.lld" ]; then\n'
-                '  echo "OK|$SDK/bin/prospero-clang|$SDK/bin/ld.lld|$SDK/bin/llvm-strip|$PY"\n'
-                'elif [ -x "$SDK/bin/prospero-clang" ] && [ -x "$SDK/bin/prospero-lld" ]; then\n'
-                '  echo "OK|$SDK/bin/prospero-clang|$SDK/bin/prospero-lld|$SDK/bin/llvm-strip|$PY"\n'
-                'elif command -v clang >/dev/null && command -v ld.lld >/dev/null; then\n'
-                '  echo "OK|$(command -v clang)|$(command -v ld.lld)|$(command -v llvm-strip || true)|$PY"\n'
-                'else\n'
-                '  echo MISSING\n'
-                'fi\n'
+        if clang and lld and all(path.exists() for path in required_paths):
+            return ToolchainInfo(
+                ok=True,
+                mode="ps4",
+                clang=clang,
+                lld=lld,
+                strip=strip,
+                python=sys.executable,
+                openorbis=str(openorbis),
+                sysroot=str(sysroot),
+                detail=f"ps4-kit / OpenOrbis ({clang})",
             )
-            r = subprocess.run(
+
+    if os.name == "nt" and shutil.which("wsl"):
+        probe_script = (
+            'KIT="${PS4_KIT_DIR:-$HOME/ps4-kit}"\n'
+            'OPENORBIS="${OPENORBIS:-/opt/pacbrew/ps4/openorbis}"\n'
+            'SYSROOT="${PS4_SYSROOT:-$HOME/ps4kit-build/sysroot}"\n'
+            'CC="${PS4_CC:-$(command -v clang-21 || true)}"\n'
+            'LLD="${PS4_LLD:-$OPENORBIS/bin/ld.lld}"\n'
+            'STRIP="${PS4_STRIP:-$OPENORBIS/bin/llvm-strip}"\n'
+            'PY="$(command -v python3 || true)"\n'
+            'if [ -x "$CC" ] && [ -x "$LLD" ] && [ -f "$KIT/ps4-kit.cmake" ] && '
+            '[ -f "$KIT/toolchain/ps4-kit-toolchain.cmake" ] && [ -d "$OPENORBIS/include" ] && '
+            '[ -d "$SYSROOT/libc-overlay" ]; then\n'
+            '  [ -x "$STRIP" ] || STRIP=""\n'
+            '  echo "OK|$CC|$LLD|$STRIP|$PY|$OPENORBIS|$SYSROOT"\n'
+            'else\n'
+            '  echo MISSING\n'
+            'fi\n'
+        )
+        try:
+            result = subprocess.run(
                 ["wsl", "--", "bash"],
-                input=probe_script.replace("\r\n", "\n").encode("utf-8"),
+                input=probe_script.encode("utf-8"),
                 capture_output=True,
                 timeout=10,
+                check=False,
             )
-            stdout_txt = r.stdout.decode("utf-8", errors="replace")
-            line = stdout_txt.strip().splitlines()[-1] if stdout_txt.strip() else ""
+        except (OSError, subprocess.SubprocessError):
+            result = None
+        if result and result.returncode == 0:
+            lines = result.stdout.decode("utf-8", errors="replace").strip().splitlines()
+            line = lines[-1] if lines else ""
             if line.startswith("OK|"):
-                _, c, l, s, py = (line.split("|") + ["", "", "", "", "python3"])[:5]
+                _, clang, lld, strip, python, openorbis, sysroot = (line.split("|") + [""] * 7)[:7]
                 return ToolchainInfo(
                     ok=True,
                     mode="wsl",
-                    clang=c,
-                    lld=l,
-                    strip=s,
-                    python=py or "python3",
-                    detail=f"WSL2 LLVM ({c})",
+                    clang=clang,
+                    lld=lld,
+                    strip=strip,
+                    python=python or "python3",
+                    openorbis=openorbis,
+                    sysroot=sysroot,
+                    detail=f"WSL2 ps4-kit / OpenOrbis ({clang})",
                 )
-        except Exception:
-            pass
 
     return ToolchainInfo(
         ok=False,
         mode="missing",
-        detail="No clang + ld.lld compiler found",
+        detail="PS4 toolchain not found",
         instructions=(
-            "Install LLVM (https://github.com/llvm/llvm-project/releases — pick LLVM-*-win64.exe "
-            "and check 'Add LLVM to PATH'), OR place portable clang.exe/ld.lld.exe/llvm-strip.exe "
-            "inside tools/llvm/bin/, OR install WSL2 Ubuntu with clang + lld."
+            "Install ps4-kit, OpenOrbis, Clang 21, and the ps4-kit sysroot. Set PS4_KIT_DIR, "
+            "OPENORBIS, and PS4_SYSROOT if they are outside their default locations. On Windows, "
+            "install WSL2 and configure these paths inside the WSL distribution."
         ),
     )
 
@@ -675,14 +678,16 @@ def build_mhgugame_so(
         entry_c = RECOMP_DIR / "tools" / "gamelib_entry.c"
         inc_dir = RECOMP_DIR / "runtime"
         if not gen_script.is_file():
-            raise RuntimeError(f"Missing bundled lifter: {gen_script}")
+            raise RuntimeError(f"Missing pinned MHGURecomp checkout; run scripts/fetch-upstream.sh ({gen_script})")
         if not (exefs_dir / "sdk").is_file() or not (exefs_dir / "main").is_file():
             raise RuntimeError(f"Expected both exefs/sdk and exefs/main in {exefs_dir}")
 
         wsl_flags = (
+            "--target=x86_64-pc-freebsd12-elf -march=btver2 -mtune=btver2 "
             "-O2 -fno-strict-aliasing -ffp-contract=off -fno-math-errno "
             "-Wno-return-type -Wno-unused-label -Wno-parentheses-equality -Wno-unused-value "
-            "-fvisibility=hidden -fPIC -march=znver2 -fno-omit-frame-pointer -D__PROSPERO__"
+            "-fvisibility=hidden -fPIC -fno-omit-frame-pointer -ffreestanding "
+            "-D__PS4__ -D__OPENORBIS__ -D__ORBIS__"
         )
         script_body = (
             "#!/usr/bin/env bash\n"
@@ -694,15 +699,18 @@ def build_mhgugame_so(
             f'CC_BIN="{tc.clang}"\n'
             f'LLD_BIN="{tc.lld}"\n'
             f'STRIP_BIN="{tc.strip or ""}"\n'
+            f'OPENORBIS_W="{tc.openorbis}"\n'
+            f'SYSROOT_W="{tc.sysroot}"\n'
             f'GEN_PY="{_to_wsl_path(gen_script)}"\n'
             f'HLE_SYMS="{_to_wsl_path(hle_syms)}"\n'
             f'EXEFS_W="{_to_wsl_path(exefs_dir)}"\n'
             f'INC_W="{_to_wsl_path(inc_dir)}"\n'
+            f'FREESTANDING_W="{_to_wsl_path(FREESTANDING_INCLUDE_DIR)}"\n'
             f'ENTRY_W="{_to_wsl_path(entry_c)}"\n'
             f'OUT_SO_W="{_to_wsl_path(out_so)}"\n'
             f'PLAIN_FLAGS="{wsl_flags}"\n'
             f'GID=\'"{GAMELIB_ID}"\'\n'
-            'export CC_BIN INC_W PLAIN_FLAGS GID WSL_WORK\n'
+            'export CC_BIN INC_W FREESTANDING_W OPENORBIS_W SYSROOT_W PLAIN_FLAGS GID WSL_WORK\n'
             'echo "[build] Lifting sdk + main on fast WSL ext4 scratch..."\n'
             '"$PY_BIN" "$GEN_PY" sdk "$EXEFS_W/sdk" 0x02400000 "$WSL_WORK/gen/sdk" --hle "$HLE_SYMS"\n'
             '"$PY_BIN" "$GEN_PY" main "$EXEFS_W/main" 0x00200000 "$WSL_WORK/gen/main"\n'
@@ -710,14 +718,14 @@ def build_mhgugame_so(
             '    local f="$1"\n'
             '    local rel="${f#$WSL_WORK/gen/}"\n'
             '    # shellcheck disable=SC2086\n'
-            '    "$CC_BIN" $PLAIN_FLAGS "-DGAMELIB_ID=$GID" -I"$INC_W" -c "$f" -o "$WSL_WORK/obj/${rel%.c}.o"\n'
+            '    "$CC_BIN" $PLAIN_FLAGS --sysroot="$SYSROOT_W" -isystem "$OPENORBIS_W/include" -isystem "$SYSROOT_W/libc-overlay" "-DGAMELIB_ID=$GID" -I"$FREESTANDING_W" -I"$INC_W" -c "$f" -o "$WSL_WORK/obj/${rel%.c}.o"\n'
             '}\n'
             'export -f compile_one\n'
             'TOTAL_C=$(find "$WSL_WORK/gen/main" "$WSL_WORK/gen/sdk" -name "*.c" | wc -l)\n'
-            'echo "[build] Compiling $((TOTAL_C + 1)) C files in parallel (-march=znver2 -fPIC -O2)..."\n'
+            'echo "[build] Compiling $((TOTAL_C + 1)) C files for PS4 (btver2)..."\n'
             'find "$WSL_WORK/gen/main" "$WSL_WORK/gen/sdk" -name "*.c" | sort | xargs -P"$(nproc)" -I{} bash -c \'compile_one "$1"\' _ {}\n'
             '# shellcheck disable=SC2086\n'
-            '"$CC_BIN" $PLAIN_FLAGS "-DGAMELIB_ID=$GID" -I"$INC_W" -c "$ENTRY_W" -o "$WSL_WORK/obj/gamelib_entry.o"\n'
+            '"$CC_BIN" $PLAIN_FLAGS --sysroot="$SYSROOT_W" -isystem "$OPENORBIS_W/include" -isystem "$SYSROOT_W/libc-overlay" "-DGAMELIB_ID=$GID" -I"$FREESTANDING_W" -I"$INC_W" -c "$ENTRY_W" -o "$WSL_WORK/obj/gamelib_entry.o"\n'
             'echo "[build] Linking mhgugame.so..."\n'
             'find "$WSL_WORK/obj" -name "*.o" | sort > "$WSL_WORK/objs.rsp"\n'
             '"$LLD_BIN" -shared -Bsymbolic -z max-page-size=16384 -z common-page-size=16384 --hash-style=sysv "@$WSL_WORK/objs.rsp" -o "$WSL_WORK/mhgugame.so"\n'
@@ -759,7 +767,7 @@ def build_mhgugame_so(
     gen_script = RECOMP_DIR / "tools" / "gen.py"
     hle_syms = RECOMP_DIR / "runtime" / "hle" / "hle_symbols.txt"
     if not gen_script.is_file():
-        raise RuntimeError(f"Missing bundled lifter: {gen_script}")
+        raise RuntimeError(f"Missing pinned MHGURecomp checkout; run scripts/fetch-upstream.sh ({gen_script})")
     if not (exefs_dir / "sdk").is_file() or not (exefs_dir / "main").is_file():
         raise RuntimeError(f"Expected both exefs/sdk and exefs/main in {exefs_dir}")
 
@@ -804,7 +812,7 @@ def build_mhgugame_so(
     if not c_files:
         raise RuntimeError("gen.py produced no .c files")
     c_files.append(RECOMP_DIR / "tools" / "gamelib_entry.c")
-    log(f"[build] Compiling {len(c_files)} C files (-march=znver2 -fPIC -O2)...")
+    log(f"[build] Compiling {len(c_files)} C files for PS4 (btver2)...")
 
     base_flags = [
         "-O2",
@@ -817,28 +825,27 @@ def build_mhgugame_so(
         "-Wno-unused-value",
         "-fvisibility=hidden",
         "-fPIC",
-        "-march=znver2",
+        "--target=x86_64-pc-freebsd12-elf",
+        f"--sysroot={tc.sysroot}",
+        "-isystem",
+        str(Path(tc.openorbis) / "include"),
+        "-isystem",
+        str(Path(tc.sysroot) / "libc-overlay"),
+        "-march=btver2",
+        "-mtune=btver2",
         "-fno-omit-frame-pointer",
-        "-D__PROSPERO__",
+        "-ffreestanding",
+        "-D__PS4__",
+        "-D__OPENORBIS__",
+        "-D__ORBIS__",
         f'-DGAMELIB_ID="{GAMELIB_ID}"',
     ]
-    if tc.mode != "wsl":
-        base_flags.extend(["--target=x86_64-unknown-none-elf", "-ffreestanding"])
 
-    freestanding_inc = RECOMP_DIR / "include"
+    freestanding_inc = FREESTANDING_INCLUDE_DIR
     inc_dir = RECOMP_DIR / "runtime"
     jobs = max(1, os.cpu_count() or 4)
     obj_files: List[Path] = []
     done = 0
-
-    # Ensure bundled Linux LLVM finds its shared libraries under tools/llvm/lib
-    sub_env = None
-    if os.name != "nt" and tc.mode == "bundled":
-        llvm_lib = BASE_DIR / "tools" / "llvm" / "lib"
-        if llvm_lib.is_dir():
-            sub_env = os.environ.copy()
-            prev = sub_env.get("LD_LIBRARY_PATH", "")
-            sub_env["LD_LIBRARY_PATH"] = f"{llvm_lib}:{prev}" if prev else str(llvm_lib)
 
     def compile_one(src_path: Path) -> Path:
         if cancel_ev and cancel_ev.is_set():
@@ -861,7 +868,7 @@ def build_mhgugame_so(
                 f"-I{freestanding_inc}", f"-I{inc_dir}",
                 "-c", str(src_path), "-o", str(out_obj),
             ]
-        res = subprocess.run(cc_cmd, capture_output=True, text=True, env=sub_env, creationflags=_NO_WIN)
+        res = subprocess.run(cc_cmd, capture_output=True, text=True, creationflags=_NO_WIN)
         if res.returncode != 0:
             raise RuntimeError(f"Compile failed ({src_path.name}):\n{res.stderr[-800:]}")
         return out_obj
@@ -941,11 +948,11 @@ def build_mhgugame_so(
             f"@{rsp}",
             "-o", str(out_so),
         ]
-        res = subprocess.run(link_cmd, capture_output=True, text=True, env=sub_env, creationflags=_NO_WIN)
+        res = subprocess.run(link_cmd, capture_output=True, text=True, creationflags=_NO_WIN)
         if res.returncode != 0:
             raise RuntimeError(f"Link failed:\n{res.stderr[-1200:]}")
         if tc.strip:
-            subprocess.run([tc.strip, "--strip-unneeded", str(out_so)], check=False, env=sub_env, creationflags=_NO_WIN)
+            subprocess.run([tc.strip, "--strip-unneeded", str(out_so)], check=False, creationflags=_NO_WIN)
 
     ok, detail = _verify_elf64_dyn(out_so)
     if not ok:

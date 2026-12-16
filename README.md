@@ -26,7 +26,7 @@ Native PlayStation 4 homebrew port of **Monster Hunter Generations Ultimate** (N
 - **PlayStation 4 System Keyboard & ImGui OSK:** Uses PS4 `libSceImeDialog` for chat and naming prompts, with an automatic ImGui DualShock 4 OSK fallback.
 - **Online Multiplayer (LDN Relay):** Retains the UDP RFC 1035 DNS resolver (`ps4/shims.c`) for cross-compatible Local Play hubs.
 - **Mods & DualShock 4 Controls:** Supports RomFS texture packs and Forge `.nro` plugins, optional World/Wilds weapon controls, and dynamic lossless BC3 A/B face-button glyph swap when `confirm_on_x` is enabled.
-- **All-in-One Windows & Linux PC Helpers:** Self-contained Win32 `.exe` and standalone Linux x64 bundle with portable LLVM — compiles `/data/mhgu/mhgugame.so` locally from your Switch v1.4.0 dump (zero WSL2 required), manages optional mods, transfers over FTP or USB, and includes 1-click **Export Save / Import Save** (with all Forge mod plugin `.ini`s and backups).
+- **PS4 Module Build (in Progress):** The core compilation path targets the PS4 FreeBSD triple and `btver2` using ps4-kit/OpenOrbis; Windows builds require WSL2. The inherited Helper GUI, FTP, USB, and save-transfer flows are not yet ported.
 
 ### Split Zero-Game-Code Architecture
 
@@ -37,8 +37,8 @@ Native PlayStation 4 homebrew port of **Monster Hunter Generations Ultimate** (N
 ### 1. Build System & Toolchain (`ps4-kit`)
 - [ ] Replace `PS5_PayloadSDK` / `PS5_Vulkan` CMake toolchain files with `ps4-kit` (`ps4-kit-toolchain.cmake` and `ps4-kit.cmake` using Clang 21 + libc++ 21).
 - [ ] Set target CPU flags to AMD Jaguar (`-march=btver2 -mtune=btver2`) across host runtime and shims.
-- [ ] Migrate `ps5/` directory structure, build scripts, and CMake targets (`ps4_kit_link_mesa`, `ps4_kit_app`) to `ps4/`.
-- [ ] Update the PC Helper's bundled LLVM target triple and flags to cross-compile `mhgugame.so` for PS4 (`x86_64-scei-ps4` / `btver2`).
+- [ ] Port the copied `ps4/` platform sources and replace their PS5-specific build scripts and runtime dependencies.
+- [ ] Complete the PC Helper migration: its core now targets `x86_64-pc-freebsd12-elf` / `btver2` with ps4-kit, but the GUI, packaging assets, FTP, and USB deployment paths remain PS5-derived.
 
 ### 2. Graphics, VideoOut & Memory
 - [ ] Swap `PS5_Vulkan` / `PS5_Mesa` initialization for `ps4-kit`'s Mesa RADV on GNM and `ps4_vk_wsi` VideoOut swapchain.
@@ -47,7 +47,7 @@ Native PlayStation 4 homebrew port of **Monster Hunter Generations Ultimate** (N
 - [ ] Verify RADV pipeline/shader cache persistence under `/data/mhgu/cache` on GCN 1.1 hardware.
 
 ### 3. OS Runtime, Input & Audio
-- [ ] Port `ps5/shims.c` and `ps5/module_loader.cpp` to PS4 userland syscalls/libraries (`ps4_kit_io.h`, `ps4_kit_diag.h`, W^X `jitshm` / `mmap` mapping for `mhgugame.so`).
+- [x] Port `ps4/shims.c`, `ps4/filesystem.c`, and `ps4/module_loader.cpp` to ps4-kit APIs (`ps4_kit_io.h`, `ps4_kit.h`) with W^X `mmap`/`mprotect` loading for `mhgugame.so`.
 - [ ] Map DualShock 4 inputs via `libScePad` and remove DualSense-only haptics/triggers/gyro typing assumptions.
 - [ ] Wire up PS4 `libSceImeDialog` (or default cleanly to the ImGui DualShock 4 OSK fallback).
 - [ ] Verify audio output via `libSceAudioOut` and LDN UDP DNS relay networking on PS4.
@@ -62,8 +62,15 @@ Native PlayStation 4 homebrew port of **Monster Hunter Generations Ultimate** (N
 
 1. Download the latest **MHGU-PS4-Helper** for Windows or Linux from **Releases** (once built) and install the `MHGURecomp-PS4` (`CUSA99888`) `.pkg` on your jailbroken PS4.
 2. Launch `MHGU-PS4-Helper` and point it at your legally dumped Switch v1.4.0 game files (`exefs` + `romfs`, or `.nsp`/`.xci` + `prod.keys`).
-3. Click **Build & Deploy All** to transfer `/data/mhgu/mhgugame.so` and assets over FTP or **Stage to USB** for offline transfer.
+3. Build `mhgugame.so` with the PS4-configured Helper core and transfer it manually; the inherited FTP/USB UI is still PS5-specific.
 4. Launch **MHGURecomp PS4** (`CUSA99888`) on your PS4.
+
+## Building from Source
+
+Fetch the pinned runtime and apply the PS4 loader adaptation with `scripts/fetch-upstream.sh`.
+Install `ps4-kit`, OpenOrbis, Clang 21, and the ps4-kit sysroot. `ps4/link-title.sh` contains the
+intended configure/build/package flow, but cannot produce a title until the excluded PS5-derived
+graphics, input, audio, startup, and system-keyboard sources have PS4 implementations.
 
 ## Documentation & Credits
 

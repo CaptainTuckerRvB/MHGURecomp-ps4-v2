@@ -1,0 +1,31 @@
+diff --git a/runtime/gamelib.c b/runtime/gamelib.c
+--- a/runtime/gamelib.c
++++ b/runtime/gamelib.c
+@@ -174,3 +174,27 @@
+ bool gamelib_load(char *why, size_t why_size) {
+     if (g_tables) return true;
++#ifdef PLATFORM_PS4
++    extern bool ps4_gamelib_load(const char *path, const void **out_tables,
++                                 const uint32_t **out_cpu_needs, char *why, size_t why_size);
++    const char *module_path = getenv("MHGU_GAME_LIB");
++#ifdef MHGU_MODULE_PATH
++    if (!module_path || !*module_path) module_path = MHGU_MODULE_PATH;
++#endif
++    if (!module_path || !*module_path) {
++        if (why && why_size) snprintf(why, why_size, "MHGU game module path is not configured");
++        return false;
++    }
++    const void *raw_tables = NULL;
++    const uint32_t *cpu_needs = NULL;
++    if (!ps4_gamelib_load(module_path, &raw_tables, &cpu_needs, why, why_size)) return false;
++    check_cpu(module_path, cpu_needs);
++    const GameLibTables *tables = (const GameLibTables *)raw_tables;
++    if (!tables || tables->abi != GAMELIB_ABI || !tables->id || strcmp(tables->id, GAMELIB_ID)) {
++        if (why && why_size) snprintf(why, why_size, "%s was built for another runtime version", module_path);
++        return false;
++    }
++    g_tables = tables;
++    LOG("[gamelib] loaded %s (%u + %u functions)\n", module_path, *tables->main_count, *tables->sdk_count);
++    return true;
++#endif
+     char path[1100];

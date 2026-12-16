@@ -64,3 +64,11 @@ To port another Switch static recompilation using this exact architecture:
 1. Keep `ps5/module_loader.{h,cpp}`, `ps5/vulkan_surface_ps5.c`, `ps5/ime_ps5.{h,c}`, `ps5/shims.c`, `ps5/link-title.sh`, and `helper/recomp/include/{math.h,string.h}` almost verbatim.
 2. Export the new game's lifted function tables from `game.so` (matching `ps5/tools/build-game-module.sh` — `0x4000` page alignment, zero `PT_TLS`, zero `.init_array`).
 3. Update `helper/mhgu_core.py` with the new title's NSO base addresses and codegen CLI arguments.
+
+## 6. PS4 Migration Notes
+
+- `scripts/fetch-upstream.sh` checks out `morerokk/MHGURecomp` at the exact revision in `SOURCES.txt`, applies the PS4 loader adaptation, and verifies the required runtime headers. The checkout is placed at `MHGURecomp/` unless `MHGU_RECOMP_DIR` is set. Do not apply `patches/MHGURecomp-ps5.patch` to this pin: its `runtime/gamelib.c` and other hunks target a different upstream state and fail against the recorded commit.
+- The pinned upstream Makefile records SDL3 3.4.18 at `third_party/sdl3/SDL3-3.4.18.tar.gz`, SHA-256 `9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3`. This is the upstream desktop dependency pin; it is not evidence of a working PS4 SDL backend.
+- `ps4/module_loader.cpp` uses ps4-kit executable-memory probing and its wrapped `mmap`/`mprotect` calls while retaining W^X. Filesystem path cleanup delegates to `ps4_kit_tidy_path`; path syscall wrapping is owned by ps4-kit.
+- `helper/mhgu_core.py` compiles the game module for `x86_64-pc-freebsd12-elf` using `-march=btver2 -mtune=btver2`, Clang 21, the OpenOrbis headers, and the ps4-kit sysroot. The separate `ps4/tools/build-game-module.sh` links an existing object archive; it does not compile generated C.
+- This is not a complete platform port yet. `ps4/platform_ps5.c`, `ps4/native_platform.c`, `ps4/vulkan_surface_ps5.c`, `ps4/ime_ps5.c`, and `ps4/main_ps5.c` are excluded from CMake and still need PS4 implementations. In particular, `ime_ps5.c` still assumes the PS5 sandbox loader and `libSceImeDialog.sprx`; there is no PS4 dialog backend yet. The copied PS5 platform files also retain `ps5platform/*` APIs and must not be linked into the PS4 title.
