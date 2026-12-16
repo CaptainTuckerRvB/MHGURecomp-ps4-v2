@@ -15,6 +15,8 @@ Native PlayStation 4 homebrew port of **Monster Hunter Generations Ultimate** (N
 - **In Progress:** Porting the remaining excluded runtime files (`vulkan_surface_ps5.c` -> `ps4_vk_wsi` 1080p60 SDR, `platform_ps5.c` & `native_platform.c` -> OpenOrbis/DualShock 4/audio, `ime_ps5.c` -> PS4 IME/ImGui OSK, and `main_ps5.c` -> startup/setup checklist) and wiring them into CMake.
 - **Pending:** End-to-end build verification with a local `ps4-kit` sysroot/toolchain, real PS4 hardware testing, and retargeting the PC Helper GUI + FTP/USB deployment for `CUSA99888`.
 
+- ON HOLD FOR THE HOLIDAYS, TBC JAN 1 
+
 ## Porting Goals
 
 - **1080p60 Target on PS4 Hardware:** Render smoothly on PS4's Liverpool GCN 1.1 GPU via `ps4-kit`'s Mesa RADV driver and `ps4_vk_wsi` VideoOut swapchain (with optional 720p/900p scaling modes for base PS4 performance headroom).
