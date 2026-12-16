@@ -1,48 +1,77 @@
 <p align="center">
-  <img src="ps5/sce_sys/icon0.png" alt="MHGURecomp PS5" width="160">
+  <img src="ps4/sce_sys/icon0.png" alt="MHGURecomp PS4" width="160">
 </p>
 
-# MHGURecomp PS5 — Monster Hunter Generations Ultimate for PlayStation 5 (`PPSA99888`)
+# MHGURecomp PS4 — Monster Hunter Generations Ultimate for PlayStation 4 (`CUSA99888`)
 
-Native PlayStation 5 homebrew port of **Monster Hunter Generations Ultimate** (Nintendo Switch v1.4.0), built on [morerokk/MHGURecomp](https://github.com/morerokk/MHGURecomp) and rendering natively through Mesa RADV Vulkan (`VK_KHR_display` / `sceVideoOut`) on `PS5_Vulkan` + `PS5_PayloadSDK`. Available on **ProsperoStore** and [GitHub Releases](https://github.com/Fiqiri-Arifi/MHGURecomp-PS5/releases/latest).
+Native PlayStation 4 homebrew port of **Monster Hunter Generations Ultimate** (Nintendo Switch v1.4.0), forked from [Fiqiri-Arifi/MHGURecomp-PS5](https://github.com/Fiqiri-Arifi/MHGURecomp-PS5) (originally built on [morerokk/MHGURecomp](https://github.com/morerokk/MHGURecomp)) and retargeted to PS4 using [iHaiDeeZ/ps4-kit](https://github.com/iHaiDeeZ/ps4-kit) (OpenOrbis toolchain with Clang 21 + libc++ 21 targeting AMD Jaguar `-march=btver2`, Mesa RADV on GNM, and `ps4_vk_wsi` VideoOut presentation).
 
 > **Bring your own game dump:** No games, BIOS, console firmware, or decryption keys are included. Only use legally obtained backups of games you own and keys dumped from hardware you own.
 
-## Features
+## Project Status
 
-- **Up to 4K & 120 Hz Auto-Detect:** Declares `attribute3: 524352` (`0x80040`) in `param.json`. Locks **119.9 FPS** on 120 Hz displays (4K render / 1440p120 output, `7.5 GiB` DMEM free) and falls back cleanly to **60.0 FPS** on 60 Hz displays.
-- **Full-Screen First-Time Setup Page:** Launching `PPSA99888` before transferring game files displays an on-screen status checklist (`/data/mhgu/mhgugame.so`, `exefs/main`, `romfs/nativeNX`) and setup instructions (Triangle to re-check, Cross/Circle to exit).
-- **Native PlayStation 5 System Keyboard:** Uses `libSceImeDialog.sprx` with DualSense L3+R3 gyro typing for chat and naming prompts, with an automatic ImGui DualSense OSK fallback.
-- **Online Multiplayer (LDN Relay):** Includes a UDP RFC 1035 DNS resolver (`ps5/shims.c`) for Local Play hubs.
-- **Mods & DualSense Controls:** Supports RomFS texture packs and Forge `.nro` plugins, optional World/Wilds weapon controls, and dynamic lossless BC3 A/B face-button glyph swap when `confirm_on_x` is enabled.
-- **All-in-One Windows & Linux PC Helpers:** Self-contained Win32 `.exe` and standalone Linux x64 bundle with portable LLVM 23.1.7 — compiles `/data/mhgu/mhgugame.so` locally from your Switch v1.4.0 dump (zero WSL2 required), manages optional mods, transfers over FTP (`ftpsrv` / `etaHEN`) or USB, and includes 1-click **Export Save / Import Save** (with all Forge mod plugin `.ini`s and backups).
+**Early Port / Scaffolding Phase** — Forked from `MHGURecomp-PS5` and actively migrating the build system, Vulkan/WSI backend, memory budgets, and PC Helper compilation pipeline to PS4 (`ps4-kit`). Expect incomplete builds and unverified runtime behavior until the checklist items below are completed.
+
+## Porting Goals
+
+- **1080p60 Target on PS4 Hardware:** Render smoothly on PS4's Liverpool GCN 1.1 GPU via `ps4-kit`'s Mesa RADV driver and `ps4_vk_wsi` VideoOut swapchain (with optional 720p/900p scaling modes for base PS4 performance headroom).
+- **PS4 Memory Ceiling Compliance:** Fit all RADV/DMEM pools, shader caches, and the `mhgugame.so` runtime span comfortably within PS4's ~4.5–5 GiB userland flexible memory budget (down from PS5's 7.5 GiB DMEM assumptions).
+- **Zero-Game-Code Split Architecture:** Preserve the clean-room `eboot.bin` (`0` `T f_*` symbols) + locally compiled `/data/mhgu/mhgugame.so` (`-march=btver2` ELF64 `ET_DYN` module) design.
+- **Turnkey `.pkg` & PC Helper Workflow:** Deliver a standard PS4 `.pkg` (`param.sfo` + `eboot.bin`) alongside an updated Windows/Linux PC Helper that cross-compiles `mhgugame.so` for PS4 and syncs saves/mods over FTP or USB.
+
+## Features (Inherited & Target)
+
+- **1080p60 / 720p–900p Output:** `ps4_vk_wsi` VideoOut presentation locked to 60 Hz without PS5 4K/120 Hz or HDR10 (`BT.2020 PQ`) dependencies.
+- **Full-Screen First-Time Setup Page:** Launching `CUSA99888` before transferring game files displays an on-screen status checklist (`/data/mhgu/mhgugame.so`, `exefs/main`, `romfs/nativeNX`) and setup instructions (Triangle to re-check, Cross/Circle to exit).
+- **PlayStation 4 System Keyboard & ImGui OSK:** Uses PS4 `libSceImeDialog` for chat and naming prompts, with an automatic ImGui DualShock 4 OSK fallback.
+- **Online Multiplayer (LDN Relay):** Retains the UDP RFC 1035 DNS resolver (`ps4/shims.c`) for cross-compatible Local Play hubs.
+- **Mods & DualShock 4 Controls:** Supports RomFS texture packs and Forge `.nro` plugins, optional World/Wilds weapon controls, and dynamic lossless BC3 A/B face-button glyph swap when `confirm_on_x` is enabled.
+- **All-in-One Windows & Linux PC Helpers:** Self-contained Win32 `.exe` and standalone Linux x64 bundle with portable LLVM — compiles `/data/mhgu/mhgugame.so` locally from your Switch v1.4.0 dump (zero WSL2 required), manages optional mods, transfers over FTP or USB, and includes 1-click **Export Save / Import Save** (with all Forge mod plugin `.ini`s and backups).
 
 ### Split Zero-Game-Code Architecture
 
-`eboot.bin` contains **zero** lifted game functions (`0` `T f_*` symbols). At startup it dynamically loads `/data/mhgu/mhgugame.so` (built locally on your PC from your own Switch v1.4.0 dump) through a W^X ELF64 `ET_DYN` loader (`ps5/module_loader.cpp`).
+`eboot.bin` contains **zero** lifted game functions (`0` `T f_*` symbols). At startup it dynamically loads `/data/mhgu/mhgugame.so` (built locally on your PC from your own Switch v1.4.0 dump) through a W^X ELF64 `ET_DYN` loader (`ps4/module_loader.cpp`).
 
-## Quick Start
+## Porting To-Do Checklist
 
-1. Download the latest **MHGU-PS5-Helper** for Windows or Linux from [GitHub Releases](https://github.com/Fiqiri-Arifi/MHGURecomp-PS5/releases/latest) (you can also install `PPSA99888` directly from **ProsperoStore** on your PS5).
-2. Launch `MHGU-PS5-Helper` and point it at your legally dumped Switch v1.4.0 game files (`exefs` + `romfs`, or `.nsp`/`.xci` + `prod.keys`).
-3. Click **Build & Deploy All** to transfer over FTP (LAN/Wi-Fi) or **Stage to USB** for offline transfer.
-4. Launch **MHGURecomp PS5** (`PPSA99888`) on your PS5.
+### 1. Build System & Toolchain (`ps4-kit`)
+- [ ] Replace `PS5_PayloadSDK` / `PS5_Vulkan` CMake toolchain files with `ps4-kit` (`ps4-kit-toolchain.cmake` and `ps4-kit.cmake` using Clang 21 + libc++ 21).
+- [ ] Set target CPU flags to AMD Jaguar (`-march=btver2 -mtune=btver2`) across host runtime and shims.
+- [ ] Migrate `ps5/` directory structure, build scripts, and CMake targets (`ps4_kit_link_mesa`, `ps4_kit_app`) to `ps4/`.
+- [ ] Update the PC Helper's bundled LLVM target triple and flags to cross-compile `mhgugame.so` for PS4 (`x86_64-scei-ps4` / `btver2`).
 
-## Tested Status (PS5 Slim, FW 13.60)
+### 2. Graphics, VideoOut & Memory
+- [ ] Swap `PS5_Vulkan` / `PS5_Mesa` initialization for `ps4-kit`'s Mesa RADV on GNM and `ps4_vk_wsi` VideoOut swapchain.
+- [ ] Strip PS5 4K/120 Hz auto-detect (`attribute3` `0x80040`) and HDR10 (`BT.2020 PQ` / `SUPPORT_HDR`) code paths; lock swapchain defaults to 1080p60 (with optional 720p/900p scaling).
+- [ ] Resize DMEM, RADV descriptor/staging pools, and allocator arenas (`dlmalloc` via `ps4_kit.h`) to stay under PS4's ~4.5–5 GiB userland memory limit.
+- [ ] Verify RADV pipeline/shader cache persistence under `/data/mhgu/cache` on GCN 1.1 hardware.
 
-- Split runtime load: `/data/mhgu/mhgugame.so` (`100 MiB` span, `6,417` pages, `72,695 + 28,089` functions)
-- 4K render / 1440p120 output: **119.9 FPS** steady, `7,478 MiB` largest DMEM free, `856 MiB` flexible memory free, `libc_fb=0`
-- 4K60 output: **60.0 FPS** steady, `5,580` shaders translated + `731` cached (`0` failed)
-- Native PS5 `libSceImeDialog.sprx` keyboard: verified live in chat and naming prompts
-- Clean exit via `/data/mhgu/exit.flag`: `code 0`
+### 3. OS Runtime, Input & Audio
+- [ ] Port `ps5/shims.c` and `ps5/module_loader.cpp` to PS4 userland syscalls/libraries (`ps4_kit_io.h`, `ps4_kit_diag.h`, W^X `jitshm` / `mmap` mapping for `mhgugame.so`).
+- [ ] Map DualShock 4 inputs via `libScePad` and remove DualSense-only haptics/triggers/gyro typing assumptions.
+- [ ] Wire up PS4 `libSceImeDialog` (or default cleanly to the ImGui DualShock 4 OSK fallback).
+- [ ] Verify audio output via `libSceAudioOut` and LDN UDP DNS relay networking on PS4.
 
-## Documentation, Credits & Agent Guide
+### 4. Packaging & Hardware Verification
+- [ ] Generate PS4 `param.sfo` (`CUSA99888`) and integrate `ps4-kit`'s `.pkg` packaging script (`scripts/make-pkg.sh`).
+- [ ] Verify clean boot to the first-time setup checklist screen on a jailbroken PS4 (FW 9.00 / 11.00 / 12.02).
+- [ ] Test full in-game boot, shader compilation/caching, framerate pacing, save import/export, and LDN multiplayer on real PS4 hardware.
+- [ ] Update `AGENTS.md`, `CREDITS.md`, `THIRD_PARTY_NOTICES.md`, and `SOURCES.txt` to reflect PS4 `ps4-kit` dependencies.
 
-- **Project Website:** https://fiqiri-arifi.github.io/MHGURecomp-PS5/
-- **ProsperoStore Catalog Entry:** [darkxex/ps5-homebrew-catalog (`apps/PPSA99888.json`)](https://github.com/darkxex/ps5-homebrew-catalog/blob/main/apps/PPSA99888.json)
+## Quick Start (Target Workflow)
+
+1. Download the latest **MHGU-PS4-Helper** for Windows or Linux from **Releases** (once built) and install the `MHGURecomp-PS4` (`CUSA99888`) `.pkg` on your jailbroken PS4.
+2. Launch `MHGU-PS4-Helper` and point it at your legally dumped Switch v1.4.0 game files (`exefs` + `romfs`, or `.nsp`/`.xci` + `prod.keys`).
+3. Click **Build & Deploy All** to transfer `/data/mhgu/mhgugame.so` and assets over FTP or **Stage to USB** for offline transfer.
+4. Launch **MHGURecomp PS4** (`CUSA99888`) on your PS4.
+
+## Documentation & Credits
+
+- **Upstream PS5 Port:** [Fiqiri-Arifi/MHGURecomp-PS5](https://github.com/Fiqiri-Arifi/MHGURecomp-PS5)
+- **Upstream PC Recompilation:** [morerokk/MHGURecomp](https://github.com/morerokk/MHGURecomp)
+- **PS4 SDK & Mesa RADV Stack:** [iHaiDeeZ/ps4-kit](https://github.com/iHaiDeeZ/ps4-kit)
 - **Human-readable credits & file-by-file provenance:** [CREDITS.md](CREDITS.md)
-- **Agent / developer guide (for forking, fixing, or modifying):** [AGENTS.md](AGENTS.md)
-- **Bundled agent skills used to build this port:** [skills/](skills/)
+- **Agent / developer guide:** [AGENTS.md](AGENTS.md)
 - **Licenses & exact upstream pins:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [SOURCES.txt](SOURCES.txt)
 
-*PlayStation and DualSense are registered trademarks of Sony Interactive Entertainment Inc. This project is an independent, unofficial homebrew effort and is not affiliated with or endorsed by Sony or Capcom.*
+*PlayStation and DualShock are registered trademarks of Sony Interactive Entertainment Inc. This project is an independent, unofficial homebrew effort and is not affiliated with or endorsed by Sony or Capcom.*
